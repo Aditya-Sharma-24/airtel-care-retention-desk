@@ -54,7 +54,7 @@ Notes:
 - In Windows PowerShell 5.1, `>` writes UTF-16. To keep the two pytest files as UTF-8 there, use `| Out-File -Encoding utf8 outputs/pytest_charts.txt` (and the same for `pytest_app.txt`).
 - `requirements.txt` pins scikit-learn 1.9.1, the version of the reference run. On my Windows machine, Smart App Control blocked a compiled file in scikit-learn 1.10.0, so I pinned 1.9.1, which loads and gives the reference numbers.
 - `data/care.db` is built by `build_db.py` and is kept out of git (see `.gitignore`).
-- `outputs/engine_comparison.csv` holds wall-clock timings, so it changes slightly on every run. Every other output is deterministic.
+- Wall-clock timings change slightly on every run: `outputs/engine_comparison.csv`, the `fit_seconds_mean` column of `outputs/model_comparison.csv`, and the duration in the last line of the two pytest files. The timings quoted below match the files in `outputs/`. Every other output is deterministic.
 
 ## Answers
 
@@ -70,8 +70,8 @@ Notes:
 
 | Query | SQLite | pandas | DuckDB |
 |---|---|---|---|
-| q07 | 0.014 s | 0.013 s | 0.079 s |
-| q08 | 0.044 s | 0.714 s | 0.092 s |
+| q07 | 0.015 s | 0.015 s | 0.086 s |
+| q08 | 0.040 s | 0.694 s | 0.085 s |
 
 On q08's window functions, pandas was already the slowest at 14,328 rows. In q05, UNION ALL counts 1,501 and UNION counts 1,261. The difference, 240, is exactly the INTERSECT count: subscribers who raised both a billing and a router ticket. UNION ALL is right when you want a workload count (each list's members counted once per list). UNION is right when you want to know how many distinct people are affected.
 
@@ -121,7 +121,7 @@ Neither would be known when the prediction is made. With them, the model scores 
 
 **D-2. Trade-off.** I would ship logistic regression. In `model_comparison.csv` it has the best mean cross-validated AUC, 0.878 (two-standard-deviation range 0.823–0.934), and the best F1, 0.545. Its training accuracy (0.902) is almost equal to its cross-validated accuracy (0.898), so it is not overfitting. I rejected two models for measured reasons:
 - **The full-depth decision tree (`dt_gini`)** reaches 1.0 training accuracy but only 0.838 cross-validated accuracy and 0.672 AUC: pure overfitting.
-- **The 100-tree random forest (`rf_100`)** also memorises the training data (training accuracy 0.9999 against 0.891 cross-validated). It reaches a lower AUC (0.851) and takes about 25 times longer to fit (0.104 s against 0.004 s).
+- **The 100-tree random forest (`rf_100`)** also memorises the training data (training accuracy 0.9999 against 0.891 cross-validated). It reaches a lower AUC (0.851) and takes about 23 times longer to fit per fold (0.391 s against 0.017 s, `fit_seconds_mean`).
 
 Gradient boosting with learning rate 0.1 is close (AUC 0.870, and its range overlaps). The cost of my pick is a linear model: it cannot capture interactions or thresholds unless I engineer them. What I gain is speed, stability and coefficients the care team can read.
 
@@ -185,7 +185,7 @@ I would ship the urgency-only queue instead when fairness or a service-level obl
 | Answer | Alternatives compared | Measured numbers and file | Choice | What it costs |
 |---|---|---|---|---|
 | A-2 | Global mean, global median and plan median imputation | MAE INR 194.38 / 187.15 / 50.25, `imputation_experiment.csv` | Plan median | Depends on a valid `plan_id`; unstable for very small plans |
-| B-1 | SQLite, pandas and DuckDB; UNION and UNION ALL | q08 0.044 / 0.714 / 0.092 s, `engine_comparison.csv`; 1,501 against 1,261, `sql_q05_set_operations.csv` | DuckDB for 100 million rows; UNION for distinct people | An extra dependency; small-table timings do not prove scale |
+| B-1 | SQLite, pandas and DuckDB; UNION and UNION ALL | q08 0.040 / 0.694 / 0.085 s, `engine_comparison.csv`; 1,501 against 1,261, `sql_q05_set_operations.csv` | DuckDB for 100 million rows; UNION for distinct people | An extra dependency; small-table timings do not prove scale |
 | C-2 | 40 and 160 tickets per study | Type I 0.0685 / 0.0555, power 0.26 / 0.8915, `error_rates.csv` | 160 tickets | 120 more tickets to review per study |
 | C-4 | IQR k 1.0, 1.5, 3.0 and z-score 3 | 254 / 160 / 34 / 64 tickets, `outliers.csv` | IQR k = 1.5 | Reviews 160 tickets; misses mildly slow ones that k = 1.0 would catch |
 | D-2 | 16 models (LR, KNN, trees, forests, boosting) | LR AUC 0.878, `dt_gini` 0.672 (train accuracy 1.0), `rf_100` 0.851, `model_comparison.csv` | Logistic regression | No automatic interactions or non-linear effects |
