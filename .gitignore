@@ -3,3 +3,5 @@
 data/care.db
 __pycache__/
 *.pyc
+.pytest_cache/
+Capstone Project details/
